@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResumePro — Build Your Resume</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0e0e0e;
+      --paper: #f5f0e8;
+      --cream: #ede8dc;
+      --gold: #c9963a;
+      --gold-light: #e8b84b;
+      --red: #c0392b;
+      --mid: #6b6456;
+      --border: #d4cfc6;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.5;
+    }
+
+    /* NAV */
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 60px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(245,240,232,0.95);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+    }
+
+    .logo span { color: var(--gold); }
+
+    nav a {
+      text-decoration: none;
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      padding: 10px 24px;
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 2px;
+      transition: background 0.2s;
+    }
+    nav a:hover { background: var(--gold); }
+
+    /* HERO */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: calc(100vh - 73px);
+      align-items: center;
+    }
+
+    .hero-left {
+      padding: 80px 60px;
+      animation: fadeUp 0.8s ease both;
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eyebrow::before {
+      content: '';
+      width: 32px;
+      height: 1px;
+      background: var(--gold);
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(3rem, 5vw, 5.5rem);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 24px;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+
+    .hero-desc {
+      font-size: 1.1rem;
+      color: var(--mid);
+      line-height: 1.7;
+      max-width: 420px;
+      margin-bottom: 48px;
+      font-weight: 300;
+    }
+
+    .cta-group { display: flex; gap: 16px; align-items: center; }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 36px;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 500;
+      text-decoration: none;
+      border-radius: 2px;
+      transition: all 0.2s;
+      border: none;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-primary:hover { background: var(--gold); transform: translateY(-1px); }
+
+    .price-badge {
+      font-size: 0.85rem;
+      color: var(--mid);
+      font-weight: 400;
+    }
+
+    .price-badge strong {
+      font-size: 1.1rem;
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* HERO RIGHT - decorative resume mockup */
+    .hero-right {
+      background: var(--cream);
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      border-left: 1px solid var(--border);
+      animation: fadeIn 1s ease 0.3s both;
+    }
+
+    .resume-mockup {
+      width: 320px;
+      background: white;
+      box-shadow: 16px 16px 0 var(--gold), 32px 32px 0 rgba(201,150,58,0.2);
+      padding: 36px;
+      border: 1px solid #eee;
+      transform: rotate(-1deg);
+    }
+
+    .mock-header { border-bottom: 3px solid var(--ink); padding-bottom: 16px; margin-bottom: 20px; }
+    .mock-name { font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 900; }
+    .mock-role { font-size: 0.8rem; color: var(--mid); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+    .mock-line { height: 8px; background: var(--cream); border-radius: 4px; margin-bottom: 8px; }
+    .mock-line.short { width: 60%; }
+    .mock-line.medium { width: 80%; }
+    .mock-section-title { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); font-weight: 700; margin: 16px 0 10px; }
+
+    .floating-tag {
+      position: absolute;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .tag-1 { top: 30%; right: 40px; transform: rotate(2deg); }
+    .tag-2 { bottom: 30%; left: 40px; transform: rotate(-1deg); background: var(--gold); color: white; }
+
+    /* FEATURES */
+    .features {
+      padding: 100px 60px;
+      border-top: 1px solid var(--border);
+    }
+
+    .features-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 60px;
+    }
+
+    .features-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: -1px;
+      max-width: 400px;
+      line-height: 1.1;
+    }
+
+    .features-header p { color: var(--mid); max-width: 280px; line-height: 1.6; font-size: 0.95rem; }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      background: var(--border);
+    }
+
+    .feature-card {
+      background: var(--paper);
+      padding: 40px 36px;
+      transition: background 0.2s;
+    }
+
+    .feature-card:hover { background: var(--cream); }
+
+    .feature-num {
+      font-family: 'Playfair Display', serif;
+      font-size: 3rem;
+      font-weight: 900;
+      color: var(--border);
+      line-height: 1;
+      margin-bottom: 20px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      letter-spacing: -0.3px;
+    }
+
+    .feature-card p { color: var(--mid); font-size: 0.9rem; line-height: 1.6; font-weight: 300; }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 60px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--mid);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (max-width: 768px) {
+      nav { padding: 20px 24px; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-left { padding: 60px 24px; }
+      .hero-right { display: none; }
+      .features { padding: 60px 24px; }
+      .features-header { flex-direction: column; gap: 20px; align-items: flex-start; }
+      .features-grid { grid-template-columns: 1fr; }
+      footer { flex-direction: column; gap: 12px; padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="logo">Resume<span>Pro</span></div>
+    <a href="builder.html">Build Resume →</a>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-left">
+      <div class="eyebrow">Professional Resume Builder</div>
+      <h1>Your career,<br><em>beautifully</em><br>presented.</h1>
+      <p class="hero-desc">
+        Fill in your details, pay once, and download a professionally formatted PDF resume in seconds. No subscriptions. No fluff.
+      </p>
+      <div class="cta-group">
+        <a href="builder.html" class="btn-primary">
+          Start Building
+          <span>→</span>
+        </a>
+        <div class="price-badge">Only <strong>₹49</strong> one-time</div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="resume-mockup">
+        <div class="mock-header">
+          <div class="mock-name">Arjun Sharma</div>
+          <div class="mock-role">Senior Product Designer</div>
+        </div>
+        <div class="mock-section-title">Experience</div>
+        <div class="mock-line"></div>
+        <div class="mock-line medium"></div>
+        <div class="mock-line short"></div>
+        <div class="mock-section-title">Education</div>
+        <div class="mock-line medium"></div>
+        <div class="mock-line short"></div>
+        <div class="mock-section-title">Skills</div>
+        <div class="mock-line"></div>
+        <div class="mock-line short"></div>
+      </div>
+      <div class="floating-tag tag-1">✓ ATS Friendly</div>
+      <div class="floating-tag tag-2">PDF Ready</div>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="features-header">
+      <h2>Everything you need. Nothing you don't.</h2>
+      <p>A focused tool for people who value their time and presentation.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-num">01</div>
+        <h3>Fill Your Details</h3>
+        <p>Name, experience, education, skills — everything in one clean form. Takes under 5 minutes.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-num">02</div>
+        <h3>Pay Once, ₹49</h3>
+        <p>Secure Razorpay checkout. UPI, cards, netbanking — all accepted. No subscriptions ever.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-num">03</div>
+        <h3>Download PDF</h3>
+        <p>Get a clean, professional PDF resume instantly. Print it or send it directly to recruiters.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="logo" style="font-size:1rem">Resume<span style="color:var(--gold)">Pro</span></div>
+    <div>© 2025 ResumePro. All rights reserved.</div>
+  </footer>
+
+</body>
+</html>

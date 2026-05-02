@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ResumePro — Build Your Resume</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <!-- jsPDF for client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Razorpay -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0e0e0e;
+      --paper: #f5f0e8;
+      --cream: #ede8dc;
+      --gold: #c9963a;
+      --gold-light: #e8b84b;
+      --mid: #6b6456;
+      --border: #d4cfc6;
+      --success: #2d7a4f;
+      --error: #c0392b;
+      --white: #ffffff;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.4;
+    }
+
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 60px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(245,240,232,0.95);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 900; text-decoration: none; color: var(--ink); }
+    .logo span { color: var(--gold); }
+
+    .nav-back { font-size: 0.85rem; color: var(--mid); text-decoration: none; display: flex; align-items: center; gap: 6px; }
+    .nav-back:hover { color: var(--ink); }
+
+    /* STEPS BAR */
+    .steps-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 24px 60px;
+      border-bottom: 1px solid var(--border);
+      background: var(--cream);
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--mid);
+      padding: 8px 20px;
+    }
+
+    .step.active { color: var(--ink); }
+    .step.done { color: var(--gold); }
+
+    .step-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .step.active .step-num { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+    .step.done .step-num { border-color: var(--gold); background: var(--gold); color: white; }
+
+    .step-divider { width: 40px; height: 1px; background: var(--border); }
+
+    /* MAIN LAYOUT */
+    .builder-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      min-height: calc(100vh - 140px);
+    }
+
+    /* FORM PANEL */
+    .form-panel {
+      padding: 48px 60px;
+      border-right: 1px solid var(--border);
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+
+    .section-sub { color: var(--mid); font-size: 0.9rem; margin-bottom: 36px; font-weight: 300; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .form-grid.single { grid-template-columns: 1fr; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field.span2 { grid-column: span 2; }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--mid);
+    }
+
+    input, textarea, select {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 400;
+      padding: 12px 16px;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 3px;
+      color: var(--ink);
+      transition: border-color 0.15s;
+      outline: none;
+      width: 100%;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: var(--ink); }
+    textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 36px 0;
+    }
+
+    /* ADD/REMOVE row for experience */
+    .entry-block {
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+
+    .remove-btn {
+      position: absolute;
+      top: 12px; right: 12px;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--mid);
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 2px;
+      transition: all 0.15s;
+    }
+    .remove-btn:hover { border-color: var(--error); color: var(--error); }
+
+    .add-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      border: 1.5px dashed var(--border);
+      color: var(--mid);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      padding: 10px 20px;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: all 0.15s;
+      margin-top: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+    .add-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+    .nav-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 40px;
+    }
+
+    .btn {
+      padding: 14px 32px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 500;
+      border: none;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-dark { background: var(--ink); color: var(--paper); }
+    .btn-dark:hover { background: #2a2a2a; transform: translateY(-1px); }
+
+    .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--ink); }
+    .btn-outline:hover { border-color: var(--ink); }
+
+    .btn-gold { background: var(--gold); color: white; }
+    .btn-gold:hover { background: var(--gold-light); transform: translateY(-1px); }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+    /* PREVIEW PANEL */
+    .preview-panel {
+      background: var(--cream);
+      padding: 32px 28px;
+      position: sticky;
+      top: 73px;
+      height: calc(100vh - 73px);
+      overflow-y: auto;
+    }
+
+    .preview-label {
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--mid);
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    .resume-preview {
+      background: white;
+      padding: 32px 28px;
+      box-shadow: 4px 4px 0 var(--gold);
+      border: 1px solid #e5e5e5;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      min-height: 480px;
+    }
+
+    .preview-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 900;
+      border-bottom: 2.5px solid var(--ink);
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+    }
+
+    .preview-contact {
+      font-size: 0.72rem;
+      color: var(--mid);
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preview-section-title {
+      font-size: 0.65rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+      margin: 14px 0 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+
+    .preview-entry { margin-bottom: 10px; }
+    .preview-entry-title { font-weight: 600; font-size: 0.8rem; }
+    .preview-entry-sub { color: var(--mid); font-size: 0.72rem; }
+    .preview-entry-desc { margin-top: 3px; color: #444; font-size: 0.75rem; }
+    .preview-skills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .preview-skill { background: var(--cream); padding: 2px 8px; border-radius: 2px; font-size: 0.7rem; }
+
+    /* PAYMENT STEP */
+    .payment-box {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .price-card {
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      padding: 32px;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .price-amount {
+      font-family: 'Playfair Display', serif;
+      font-size: 3rem;
+      font-weight: 900;
+      letter-spacing: -2px;
+    }
+
+    .price-amount sup { font-size: 1.5rem; vertical-align: top; margin-top: 10px; display: inline-block; }
+
+    .price-desc { color: var(--mid); font-size: 0.9rem; margin-top: 8px; font-weight: 300; }
+
+    .perks { list-style: none; margin: 20px 0 0; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+    .perks li { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .perks li::before { content: '✓'; color: var(--gold); font-weight: 700; }
+
+    /* SUCCESS */
+    .success-box {
+      text-align: center;
+      padding: 60px 40px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .success-icon {
+      width: 72px; height: 72px;
+      background: var(--gold);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem;
+      margin: 0 auto 24px;
+    }
+
+    .success-box h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      margin-bottom: 12px;
+    }
+
+    .success-box p { color: var(--mid); font-size: 0.95rem; line-height: 1.6; margin-bottom: 32px; }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 32px; right: 32px;
+      padding: 14px 24px;
+      border-radius: 3px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      z-index: 1000;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: var(--success); color: white; }
+    .toast.error { background: var(--error); color: white; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      nav { padding: 16px 24px; }
+      .builder-layout { grid-template-columns: 1fr; }
+      .preview-panel { display: none; }
+      .form-panel { padding: 32px 24px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.span2 { grid-column: span 1; }
+      .steps-bar { padding: 16px 24px; gap: 0; }
+      .step { padding: 6px 10px; font-size: 0.78rem; }
+      .step-divider { width: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="index.html" class="logo">Resume<span>Pro</span></a>
+    <a href="index.html" class="nav-back">← Back to home</a>
+  </nav>
+
+  <!-- Steps -->
+  <div class="steps-bar">
+    <div class="step active" id="step-indicator-1">
+      <div class="step-num">1</div> Personal Info
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step-indicator-2">
+      <div class="step-num">2</div> Experience
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step-indicator-3">
+      <div class="step-num">3</div> Education & Skills
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step-indicator-4">
+      <div class="step-num">4</div> Pay & Download
+    </div>
+  </div>
+
+  <div class="builder-layout">
+    <!-- FORM PANEL -->
+    <div class="form-panel" id="form-panel">
+
+      <!-- STEP 1: Personal Info -->
+      <div id="step-1">
+        <div class="section-title">Personal Information</div>
+        <div class="section-sub">Let's start with the basics. This will appear at the top of your resume.</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Full Name *</label>
+            <input type="text" id="name" placeholder="e.g. Arjun Sharma" />
+          </div>
+          <div class="field">
+            <label>Job Title *</label>
+            <input type="text" id="jobTitle" placeholder="e.g. Senior Product Designer" />
+          </div>
+          <div class="field">
+            <label>Email *</label>
+            <input type="email" id="email" placeholder="arjun@example.com" />
+          </div>
+          <div class="field">
+            <label>Phone</label>
+            <input type="tel" id="phone" placeholder="+91 98765 43210" />
+          </div>
+          <div class="field">
+            <label>Location</label>
+            <input type="text" id="location" placeholder="Hyderabad, Telangana" />
+          </div>
+          <div class="field">
+            <label>LinkedIn / Portfolio</label>
+            <input type="text" id="linkedin" placeholder="linkedin.com/in/arjun" />
+          </div>
+          <div class="field span2">
+            <label>Professional Summary</label>
+            <textarea id="summary" placeholder="A brief 2–3 sentence overview of your career and key strengths..."></textarea>
+          </div>
+        </div>
+        <div class="nav-buttons">
+          <button class="btn btn-dark" onclick="goToStep(2)">Next: Experience →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: Experience -->
+      <div id="step-2" style="display:none">
+        <div class="section-title">Work Experience</div>
+        <div class="section-sub">Add your most recent roles first.</div>
+        <div id="experience-entries"></div>
+        <button class="add-btn" onclick="addExperience()">+ Add Experience</button>
+        <div class="nav-buttons">
+          <button class="btn btn-outline" onclick="goToStep(1)">← Back</button>
+          <button class="btn btn-dark" onclick="goToStep(3)">Next: Education →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Education + Skills -->
+      <div id="step-3" style="display:none">
+        <div class="section-title">Education</div>
+        <div class="section-sub">Your academic background.</div>
+        <div id="education-entries"></div>
+        <button class="add-btn" onclick="addEducation()">+ Add Education</button>
+
+        <div class="divider"></div>
+
+        <div class="section-title">Skills</div>
+        <div class="section-sub">List your key skills separated by commas.</div>
+        <div class="form-grid single">
+          <div class="field">
+            <label>Technical Skills</label>
+            <input type="text" id="techSkills" placeholder="e.g. Figma, React, Python, SQL" />
+          </div>
+          <div class="field">
+            <label>Soft Skills</label>
+            <input type="text" id="softSkills" placeholder="e.g. Leadership, Communication, Problem Solving" />
+          </div>
+          <div class="field">
+            <label>Languages</label>
+            <input type="text" id="languages" placeholder="e.g. English (Fluent), Hindi (Native)" />
+          </div>
+        </div>
+        <div class="nav-buttons">
+          <button class="btn btn-outline" onclick="goToStep(2)">← Back</button>
+          <button class="btn btn-dark" onclick="goToStep(4)">Next: Pay & Download →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: Pay & Download -->
+      <div id="step-4" style="display:none">
+        <div id="payment-view">
+          <div class="section-title">Pay & Download</div>
+          <div class="section-sub">One-time payment. Your PDF will download instantly after.</div>
+          <div class="payment-box">
+            <div class="price-card">
+              <div class="price-amount"><sup>₹</sup>49</div>
+              <div class="price-desc">One-time payment — no subscription</div>
+              <ul class="perks">
+                <li>Professional PDF resume</li>
+                <li>Clean, ATS-friendly format</li>
+                <li>Instant download after payment</li>
+                <li>Yours to keep forever</li>
+              </ul>
+            </div>
+            <button class="btn btn-gold" style="width:100%;padding:18px;font-size:1rem;" onclick="initiatePayment()">
+              Pay ₹49 with Razorpay
+            </button>
+            <p style="text-align:center;margin-top:12px;font-size:0.8rem;color:var(--mid)">
+              Secured by Razorpay. UPI · Cards · NetBanking accepted.
+            </p>
+          </div>
+          <div class="nav-buttons">
+            <button class="btn btn-outline" onclick="goToStep(3)">← Back</button>
+          </div>
+        </div>
+
+        <!-- Success state -->
+        <div id="success-view" style="display:none">
+          <div class="success-box">
+            <div class="success-icon">🎉</div>
+            <h2>Payment Successful!</h2>
+            <p>Your resume is ready. Click below to download your PDF. It has been generated from the details you filled in.</p>
+            <button class="btn btn-gold" style="padding:16px 48px;font-size:1rem;" onclick="downloadPDF()">
+              ↓ Download Resume PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- PREVIEW PANEL -->
+    <div class="preview-panel">
+      <div class="preview-label">Live Preview</div>
+      <div class="resume-preview" id="resume-preview">
+        <div class="preview-name" id="prev-name">Your Name</div>
+        <div id="prev-title" style="font-size:0.78rem;color:var(--mid);margin-bottom:6px;"></div>
+        <div class="preview-contact" id="prev-contact"></div>
+        <div id="prev-summary"></div>
+        <div id="prev-experience"></div>
+        <div id="prev-education"></div>
+        <div id="prev-skills"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ─── CONFIG ────────────────────────────────────────
+    // Replace with your actual Razorpay Key ID (public key, safe for frontend)
+    const RAZORPAY_KEY = 'rzp_test_XXXXXXXXXXXXXXXX';
+    // ───────────────────────────────────────────────────
+
+    let currentStep = 1;
+    let expCount = 0;
+    let eduCount = 0;
+    let paid = false;
+
+    // ── STEP NAVIGATION ──
+    function goToStep(n) {
+      if (n === 2 && !validate1()) return;
+      if (n === 4) updatePreview();
+
+      document.getElementById(`step-${currentStep}`).style.display = 'none';
+      document.getElementById(`step-indicator-${currentStep}`).className = 'step done';
+
+      currentStep = n;
+      document.getElementById(`step-${currentStep}`).style.display = 'block';
+      document.getElementById(`step-indicator-${currentStep}`).className = 'step active';
+
+      window.scrollTo(0, 0);
+      updatePreview();
+    }
+
+    function validate1() {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const jobTitle = document.getElementById('jobTitle').value.trim();
+      if (!name || !email || !jobTitle) {
+        showToast('Please fill in Name, Job Title and Email.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    // ── EXPERIENCE ──
+    function addExperience() {
+      expCount++;
+      const id = expCount;
+      const div = document.createElement('div');
+      div.className = 'entry-block';
+      div.id = `exp-${id}`;
+      div.innerHTML = `
+        <button class="remove-btn" onclick="removeEntry('exp-${id}')">Remove</button>
+        <div class="form-grid" style="margin-bottom:0">
+          <div class="field">
+            <label>Job Title</label>
+            <input type="text" id="exp-title-${id}" placeholder="e.g. Frontend Engineer" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Company</label>
+            <input type="text" id="exp-company-${id}" placeholder="e.g. Infosys" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Duration</label>
+            <input type="text" id="exp-duration-${id}" placeholder="Jan 2022 – Present" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Location</label>
+            <input type="text" id="exp-loc-${id}" placeholder="Hyderabad" oninput="updatePreview()" />
+          </div>
+          <div class="field span2">
+            <label>Description</label>
+            <textarea id="exp-desc-${id}" placeholder="Key responsibilities and achievements..." oninput="updatePreview()"></textarea>
+          </div>
+        </div>`;
+      document.getElementById('experience-entries').appendChild(div);
+    }
+
+    // ── EDUCATION ──
+    function addEducation() {
+      eduCount++;
+      const id = eduCount;
+      const div = document.createElement('div');
+      div.className = 'entry-block';
+      div.id = `edu-${id}`;
+      div.innerHTML = `
+        <button class="remove-btn" onclick="removeEntry('edu-${id}')">Remove</button>
+        <div class="form-grid" style="margin-bottom:0">
+          <div class="field">
+            <label>Degree</label>
+            <input type="text" id="edu-degree-${id}" placeholder="e.g. B.Tech Computer Science" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Institution</label>
+            <input type="text" id="edu-inst-${id}" placeholder="e.g. JNTU Hyderabad" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Year</label>
+            <input type="text" id="edu-year-${id}" placeholder="2018 – 2022" oninput="updatePreview()" />
+          </div>
+          <div class="field">
+            <label>Grade / CGPA</label>
+            <input type="text" id="edu-grade-${id}" placeholder="8.5 CGPA" oninput="updatePreview()" />
+          </div>
+        </div>`;
+      document.getElementById('education-entries').appendChild(div);
+    }
+
+    function removeEntry(id) {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+      updatePreview();
+    }
+
+    // ── PREVIEW ──
+    function getVal(id) {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }
+
+    function updatePreview() {
+      const name = getVal('name') || 'Your Name';
+      const title = getVal('jobTitle');
+      const email = getVal('email');
+      const phone = getVal('phone');
+      const location = getVal('location');
+      const linkedin = getVal('linkedin');
+      const summary = getVal('summary');
+
+      document.getElementById('prev-name').textContent = name;
+      document.getElementById('prev-title').textContent = title;
+
+      const contactParts = [email, phone, location, linkedin].filter(Boolean);
+      document.getElementById('prev-contact').innerHTML = contactParts.map(p => `<span>${p}</span>`).join('<span style="color:var(--border)">·</span>');
+
+      document.getElementById('prev-summary').innerHTML = summary
+        ? `<div style="font-size:0.75rem;color:#444;margin-bottom:4px;line-height:1.5">${summary}</div>` : '';
+
+      // Experience
+      let expHtml = '';
+      document.querySelectorAll('[id^="exp-title-"]').forEach(el => {
+        const id = el.id.replace('exp-title-', '');
+        const t = getVal(`exp-title-${id}`);
+        const c = getVal(`exp-company-${id}`);
+        const d = getVal(`exp-duration-${id}`);
+        const desc = getVal(`exp-desc-${id}`);
+        if (t || c) expHtml += `<div class="preview-entry"><div class="preview-entry-title">${t}</div><div class="preview-entry-sub">${[c,d].filter(Boolean).join(' · ')}</div>${desc ? `<div class="preview-entry-desc">${desc}</div>` : ''}</div>`;
+      });
+      document.getElementById('prev-experience').innerHTML = expHtml
+        ? `<div class="preview-section-title">Experience</div>${expHtml}` : '';
+
+      // Education
+      let eduHtml = '';
+      document.querySelectorAll('[id^="edu-degree-"]').forEach(el => {
+        const id = el.id.replace('edu-degree-', '');
+        const deg = getVal(`edu-degree-${id}`);
+        const inst = getVal(`edu-inst-${id}`);
+        const yr = getVal(`edu-year-${id}`);
+        const gr = getVal(`edu-grade-${id}`);
+        if (deg || inst) eduHtml += `<div class="preview-entry"><div class="preview-entry-title">${deg}</div><div class="preview-entry-sub">${[inst,yr,gr].filter(Boolean).join(' · ')}</div></div>`;
+      });
+      document.getElementById('prev-education').innerHTML = eduHtml
+        ? `<div class="preview-section-title">Education</div>${eduHtml}` : '';
+
+      // Skills
+      const tech = getVal('techSkills');
+      const soft = getVal('softSkills');
+      const lang = getVal('languages');
+      let skillsHtml = '';
+      if (tech) skillsHtml += `<div class="preview-skills">${tech.split(',').map(s => `<span class="preview-skill">${s.trim()}</span>`).join('')}</div>`;
+      if (soft) skillsHtml += `<div class="preview-skills" style="margin-top:4px">${soft.split(',').map(s => `<span class="preview-skill">${s.trim()}</span>`).join('')}</div>`;
+      if (lang) skillsHtml += `<div style="font-size:0.72rem;color:var(--mid);margin-top:6px">${lang}</div>`;
+      document.getElementById('prev-skills').innerHTML = skillsHtml
+        ? `<div class="preview-section-title">Skills</div>${skillsHtml}` : '';
+    }
+
+    // Input listeners for step 1 fields
+    ['name','jobTitle','email','phone','location','linkedin','summary'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updatePreview);
+    });
+
+    // ── PAYMENT ──
+    function initiatePayment() {
+      const name = getVal('name');
+      const email = getVal('email');
+
+      // NOTE: For a fully client-side static app, we use Razorpay's
+      // payment link / checkout in "order-less" mode.
+      // For production, create orders server-side (Railway/Render etc.)
+      const options = {
+        key: RAZORPAY_KEY,
+        amount: 4900, // paise
+        currency: 'INR',
+        name: 'ResumePro',
+        description: 'Resume PDF Download',
+        prefill: { name, email },
+        theme: { color: '#c9963a' },
+        handler: function(response) {
+          // Payment successful
+          paid = true;
+          document.getElementById('payment-view').style.display = 'none';
+          document.getElementById('success-view').style.display = 'block';
+          showToast('Payment successful! 🎉', 'success');
+        },
+        modal: {
+          ondismiss: function() {
+            showToast('Payment cancelled.', 'error');
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    }
+
+    // ── PDF GENERATION ──
+    function downloadPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+      const pageW = 210;
+      const margin = 20;
+      const contentW = pageW - margin * 2;
+      let y = 20;
+
+      const inkColor = [14, 14, 14];
+      const midColor = [107, 100, 86];
+      const goldColor = [201, 150, 58];
+      const borderColor = [212, 207, 198];
+
+      // Helper
+      const addText = (text, x, yPos, opts = {}) => {
+        doc.setFontSize(opts.size || 10);
+        doc.setFont(opts.font || 'helvetica', opts.style || 'normal');
+        doc.setTextColor(...(opts.color || inkColor));
+        const lines = doc.splitTextToSize(text, opts.maxWidth || contentW);
+        doc.text(lines, x, yPos);
+        return yPos + (lines.length * (opts.lineHeight || (opts.size || 10) * 0.45));
+      };
+
+      const addHRule = (yPos, color = borderColor) => {
+        doc.setDrawColor(...color);
+        doc.setLineWidth(0.3);
+        doc.line(margin, yPos, pageW - margin, yPos);
+        return yPos + 4;
+      };
+
+      const sectionTitle = (text, yPos) => {
+        doc.setFontSize(7);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...goldColor);
+        doc.text(text.toUpperCase(), margin, yPos);
+        yPos += 2;
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.2);
+        doc.line(margin, yPos, pageW - margin, yPos);
+        return yPos + 5;
+      };
+
+      const checkPage = (yPos, needed = 20) => {
+        if (yPos + needed > 280) { doc.addPage(); return 20; }
+        return yPos;
+      };
+
+      // NAME
+      const name = getVal('name') || 'Your Name';
+      doc.setFontSize(22);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...inkColor);
+      doc.text(name, margin, y);
+      y += 8;
+
+      // Job Title
+      const jobTitle = getVal('jobTitle');
+      if (jobTitle) {
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(...midColor);
+        doc.text(jobTitle, margin, y);
+        y += 6;
+      }
+
+      // Contact line
+      const contactParts = [getVal('email'), getVal('phone'), getVal('location'), getVal('linkedin')].filter(Boolean);
+      if (contactParts.length) {
+        doc.setFontSize(8);
+        doc.setTextColor(...midColor);
+        doc.text(contactParts.join('  ·  '), margin, y);
+        y += 4;
+      }
+
+      y = addHRule(y + 2, inkColor);
+
+      // Summary
+      const summary = getVal('summary');
+      if (summary) {
+        y = checkPage(y);
+        y = addText(summary, margin, y, { size: 9, color: [60, 60, 60], maxWidth: contentW, lineHeight: 4.5 });
+        y += 8;
+      }
+
+      // Experience
+      const expEls = document.querySelectorAll('[id^="exp-title-"]');
+      if (expEls.length) {
+        y = checkPage(y);
+        y = sectionTitle('Experience', y);
+        expEls.forEach(el => {
+          const id = el.id.replace('exp-title-', '');
+          const t = getVal(`exp-title-${id}`);
+          const c = getVal(`exp-company-${id}`);
+          const d = getVal(`exp-duration-${id}`);
+          const loc = getVal(`exp-loc-${id}`);
+          const desc = getVal(`exp-desc-${id}`);
+          if (!t && !c) return;
+          y = checkPage(y, 20);
+          // Title + duration on same line
+          doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(...inkColor);
+          doc.text(t || '', margin, y);
+          if (d) {
+            doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...midColor);
+            doc.text(d, pageW - margin, y, { align: 'right' });
+          }
+          y += 5;
+          const sub = [c, loc].filter(Boolean).join(' · ');
+          if (sub) { y = addText(sub, margin, y, { size: 8.5, color: midColor }); y += 1; }
+          if (desc) { y = addText(desc, margin, y, { size: 8.5, color: [60, 60, 60], maxWidth: contentW }); }
+          y += 6;
+        });
+      }
+
+      // Education
+      const eduEls = document.querySelectorAll('[id^="edu-degree-"]');
+      if (eduEls.length) {
+        y = checkPage(y);
+        y = sectionTitle('Education', y);
+        eduEls.forEach(el => {
+          const id = el.id.replace('edu-degree-', '');
+          const deg = getVal(`edu-degree-${id}`);
+          const inst = getVal(`edu-inst-${id}`);
+          const yr = getVal(`edu-year-${id}`);
+          const gr = getVal(`edu-grade-${id}`);
+          if (!deg && !inst) return;
+          y = checkPage(y, 16);
+          doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(...inkColor);
+          doc.text(deg || '', margin, y);
+          if (yr) { doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...midColor); doc.text(yr, pageW - margin, y, { align: 'right' }); }
+          y += 5;
+          const sub = [inst, gr].filter(Boolean).join(' · ');
+          if (sub) { y = addText(sub, margin, y, { size: 8.5, color: midColor }); }
+          y += 6;
+        });
+      }
+
+      // Skills
+      const tech = getVal('techSkills');
+      const soft = getVal('softSkills');
+      const lang = getVal('languages');
+      if (tech || soft || lang) {
+        y = checkPage(y);
+        y = sectionTitle('Skills', y);
+        if (tech) {
+          doc.setFontSize(8.5); doc.setFont('helvetica','bold'); doc.setTextColor(...inkColor);
+          doc.text('Technical:', margin, y);
+          doc.setFont('helvetica','normal'); doc.setTextColor(...midColor);
+          const lines = doc.splitTextToSize(tech, contentW - 22);
+          doc.text(lines, margin + 22, y);
+          y += lines.length * 4 + 3;
+        }
+        if (soft) {
+          doc.setFontSize(8.5); doc.setFont('helvetica','bold'); doc.setTextColor(...inkColor);
+          doc.text('Soft Skills:', margin, y);
+          doc.setFont('helvetica','normal'); doc.setTextColor(...midColor);
+          const lines = doc.splitTextToSize(soft, contentW - 22);
+          doc.text(lines, margin + 22, y);
+          y += lines.length * 4 + 3;
+        }
+        if (lang) {
+          doc.setFontSize(8.5); doc.setFont('helvetica','bold'); doc.setTextColor(...inkColor);
+          doc.text('Languages:', margin, y);
+          doc.setFont('helvetica','normal'); doc.setTextColor(...midColor);
+          doc.text(lang, margin + 22, y);
+        }
+      }
+
+      const filename = (getVal('name') || 'resume').replace(/\s+/g, '_') + '_Resume.pdf';
+      doc.save(filename);
+      showToast('Resume downloaded! ✓', 'success');
+    }
+
+    // ── TOAST ──
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => { t.className = 'toast'; }, 3500);
+    }
+
+    // Init
+    addExperience();
+    addEducation();
+    updatePreview();
+  </script>
+</body>
+</html>
